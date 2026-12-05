@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EdgeOne 极速边缘 · 经典怀旧街机大厅 (20合1)</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #0a0f1d;
+            color: #f1f5f9;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+            min-height: 100vh;
+            padding: 24px 16px;
+        }
+        .header {
+            text-align: center;
+            max-width: 900px;
+            margin: 0 auto 30px auto;
+        }
+        .title {
+            font-size: 34px;
+            font-weight: 900;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5, #ff4757);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+        }
+        .subtitle {
+            color: #94a3b8;
+            font-size: 15px;
+            margin-bottom: 18px;
+        }
+        .edge-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0, 210, 255, 0.12);
+            color: #00d2ff;
+            border: 1px solid rgba(0, 210, 255, 0.4);
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+        /* 导航与筛选 */
+        .filter-bar {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+        .filter-btn {
+            background: #1e293b;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            padding: 8px 18px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .filter-btn:hover, .filter-btn.active {
+            background: #0284c7;
+            color: #fff;
+            border-color: #38bdf8;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+        }
+        /* 游戏网格 */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 18px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .card {
+            background: #131c31;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: #38bdf8;
+            box-shadow: 0 10px 25px rgba(0, 210, 255, 0.2);
+        }
+        .card-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .card-icon {
+            font-size: 32px;
+            background: #1e293b;
+            width: 52px;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+        }
+        .card-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #f8fafc;
+        }
+        .card-category {
+            font-size: 12px;
+            color: #00d2ff;
+        }
+        .card-desc {
+            color: #94a3b8;
+            font-size: 13px;
+            line-height: 1.5;
+            margin-bottom: 16px;
+            flex: 1;
+        }
+        .play-btn {
+            display: block;
+            text-align: center;
+            background: linear-gradient(135deg, #0284c7, #00d2ff);
+            color: #fff;
+            text-decoration: none;
+            padding: 10px 0;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            transition: opacity 0.2s;
+        }
+        .play-btn:hover {
+            opacity: 0.9;
+        }
+        /* 弹窗玩游戏 */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        .modal.show { display: flex; }
+        .modal-header {
+            width: 90%;
+            max-width: 560px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .close-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        iframe {
+            width: 96%;
+            max-width: 540px;
+            height: 760px;
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            background: #000;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 class="title">EdgeOne 极速边缘 · 经典街机厅</h1>
+        <p class="subtitle">基于腾讯云 EdgeOne Pages + 边缘函数部署 · 经典怀旧游戏 20 合 1 豪华全集</p>
+        <div class="edge-badge">⚡ 腾讯云全球边缘节点加速 · 低延迟免装即玩</div>
+    </div>
+
+    <!-- 分类筛选器 -->
+    <div class="filter-bar">
+        <button class="filter-btn active" onclick="filterGames('all')">全部游戏 (20)</button>
+        <button class="filter-btn" onclick="filterGames('action')">动作射击 (5)</button>
+        <button class="filter-btn" onclick="filterGames('board')">棋牌智力 (4)</button>
+        <button class="filter-btn" onclick="filterGames('retro')">FC怀旧 (5)</button>
+        <button class="filter-btn" onclick="filterGames('puzzle')">敏捷益智 (6)</button>
+    </div>
+
+    <!-- 游戏列表网格 -->
+    <div class="grid" id="game-grid">
+        <!-- 1. 雷霆战机 -->
+        <div class="card" data-cat="action">
+            <div class="card-top">
+                <div class="card-icon">🚀</div>
+                <div><div class="card-title">雷霆战机 2.0</div><div class="card-category">动作射击</div></div>
+            </div>
+            <div class="card-desc">多款专属机体、3大史诗星域关卡、EX聚能超杀与Boss弹幕决战！</div>
+            <a href="javascript:void(0)" onclick="openGame('plane.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 2. 坦克大战 -->
+        <div class="card" data-cat="retro">
+            <div class="card-top">
+                <div class="card-icon">🛡️</div>
+                <div><div class="card-title">坦克大战 1990</div><div class="card-category">FC怀旧</div></div>
+            </div>
+            <div class="card-desc">保卫老鹰总部！驾驶绿装甲战车，击穿红砖与敌军巡逻战车！</div>
+            <a href="javascript:void(0)" onclick="openGame('tank.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 3. 魂斗罗突击 -->
+        <div class="card" data-cat="action">
+            <div class="card-top">
+                <div class="card-icon">🔫</div>
+                <div><div class="card-title">魂斗罗突击</div><div class="card-category">动作射击</div></div>
+            </div>
+            <div class="card-desc">经典双足横版平台跳跃枪战！跳跃闪避异星敌兵，枪林弹雨突围！</div>
+            <a href="javascript:void(0)" onclick="openGame('contra.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 4. 经典贪吃蛇 -->
+        <div class="card" data-cat="retro">
+            <div class="card-top">
+                <div class="card-icon">🐍</div>
+                <div><div class="card-title">经典贪吃蛇</div><div class="card-category">FC怀旧</div></div>
+            </div>
+            <div class="card-desc">诺基亚黑白复古风！吞噬能量红果，不断延伸身躯挑战最高分。</div>
+            <a href="javascript:void(0)" onclick="openGame('snake.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 5. 经典五子棋 -->
+        <div class="card" data-cat="board">
+            <div class="card-top">
+                <div class="card-icon">⚪</div>
+                <div><div class="card-title">边缘AI五子棋</div><div class="card-category">棋牌智力</div></div>
+            </div>
+            <div class="card-desc">由 EdgeOne 边缘函数驱动的初级/中级/高级 Alpha-Beta 剪枝对弈引擎。</div>
+            <a href="javascript:void(0)" onclick="openGame('gomoku.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 6. 中国象棋 -->
+        <div class="card" data-cat="board">
+            <div class="card-top">
+                <div class="card-icon">楚</div>
+                <div><div class="card-title">边缘AI中国象棋</div><div class="card-category">棋牌智力</div></div>
+            </div>
+            <div class="card-desc">严谨的车马炮相兵走法规则，楚河汉界运筹帷幄，挑战边缘AI黑方！</div>
+            <a href="javascript:void(0)" onclick="openGame('xiangqi.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 7. 俄罗斯方块 -->
+        <div class="card" data-cat="retro">
+            <div class="card-top">
+                <div class="card-icon">🧱</div>
+                <div><div class="card-title">俄罗斯方块</div><div class="card-category">FC怀旧</div></div>
+            </div>
+            <div class="card-desc">经典下落消除方块，七大基本型方块旋转堆叠，满行即消。</div>
+            <a href="javascript:void(0)" onclick="openGame('tetris.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 8. 经典打砖块 -->
+        <div class="card" data-cat="retro">
+            <div class="card-top">
+                <div class="card-icon">🏓</div>
+                <div><div class="card-title">经典打砖块</div><div class="card-category">FC怀旧</div></div>
+            </div>
+            <div class="card-desc">弹球物理反弹！移动挡板将高速球弹向五彩砖块阵列。</div>
+            <a href="javascript:void(0)" onclick="openGame('breakout.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 9. 2048 数字合体 -->
+        <div class="card" data-cat="puzzle">
+            <div class="card-top">
+                <div class="card-icon">🔢</div>
+                <div><div class="card-title">2048 益智合体</div><div class="card-category">敏捷益智</div></div>
+            </div>
+            <div class="card-desc">轻划滑动，相同数字两两合并为更高数值，冲击 2048 巅峰！</div>
+            <a href="javascript:void(0)" onclick="openGame('game2048.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 10. 经典扫雷 -->
+        <div class="card" data-cat="puzzle">
+            <div class="card-top">
+                <div class="card-icon">💣</div>
+                <div><div class="card-title">经典扫雷</div><div class="card-category">敏捷益智</div></div>
+            </div>
+            <div class="card-desc">Windows 经典原生还原！通过周围地雷数字推理，标记所有危险暗雷。</div>
+            <a href="javascript:void(0)" onclick="openGame('minesweeper.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 11. 乒乓弹球 -->
+        <div class="card" data-cat="retro">
+            <div class="card-top">
+                <div class="card-icon">🎾</div>
+                <div><div class="card-title">雅达利乒乓球</div><div class="card-category">FC怀旧</div></div>
+            </div>
+            <div class="card-desc">人类史上首款电子街机 Pong！移动球拍与敏捷电脑 AI 来回击球。</div>
+            <a href="javascript:void(0)" onclick="openGame('pong.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 12. 飞翔小鸟 -->
+        <div class="card" data-cat="puzzle">
+            <div class="card-top">
+                <div class="card-icon">🐤</div>
+                <div><div class="card-title">飞翔小鸟 Flappy</div><div class="card-category">敏捷益智</div></div>
+            </div>
+            <div class="card-desc">简单又抓狂的极简点击，控制小鸟上下拍打翅膀穿过绿色水管缝隙！</div>
+            <a href="javascript:void(0)" onclick="openGame('flappy.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 13. 迷宫吃豆人 -->
+        <div class="card" data-cat="puzzle">
+            <div class="card-top">
+                <div class="card-icon">🟡</div>
+                <div><div class="card-title">迷宫吃豆人</div><div class="card-category">敏捷益智</div></div>
+            </div>
+            <div class="card-desc">经典蓝色地下城迷宫！在红幽灵巡逻追击下吃完所有黄金金豆。</div>
+            <a href="javascript:void(0)" onclick="openGame('pacman.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 14. 井字棋对决 -->
+        <div class="card" data-cat="board">
+            <div class="card-top">
+                <div class="card-icon">❌</div>
+                <div><div class="card-title">井字棋对决</div><div class="card-category">棋牌智力</div></div>
+            </div>
+            <div class="card-desc">三子成线即胜！极简 3x3 快速智斗电脑，碎片化时间秒开对局。</div>
+            <a href="javascript:void(0)" onclick="openGame('tictactoe.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 15. 节奏黑白块 -->
+        <div class="card" data-cat="puzzle">
+            <div class="card-top">
+                <div class="card-icon">🎹</div>
+                <div><div class="card-title">极速黑白块</div><div class="card-category">敏捷益智</div></div>
+            </div>
+            <div class="card-desc">别踩白块儿！考验手速与音画敏捷度的快节奏下落琴键反应游戏。</div>
+            <a href="javascript:void(0)" onclick="openGame('tiles.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 16. 太空侵略者 -->
+        <div class="card" data-cat="action">
+            <div class="card-top">
+                <div class="card-icon">👾</div>
+                <div><div class="card-title">太空侵略者</div><div class="card-category">动作射击</div></div>
+            </div>
+            <div class="card-desc">经典街机始祖！外星怪物阵列缓缓降临，左右移动战车迎头痛击！</div>
+            <a href="javascript:void(0)" onclick="openGame('invaders.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 17. 金币接接乐 -->
+        <div class="card" data-cat="puzzle">
+            <div class="card-top">
+                <div class="card-icon">🪙</div>
+                <div><div class="card-title">金币接接乐</div><div class="card-category">敏捷益智</div></div>
+            </div>
+            <div class="card-desc">天降财神雨！移动接宝小车接住所有掉落的璀璨金币。</div>
+            <a href="javascript:void(0)" onclick="openGame('catcher.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 18. 记忆翻牌 -->
+        <div class="card" data-cat="board">
+            <div class="card-top">
+                <div class="card-icon">🃏</div>
+                <div><div class="card-title">记忆翻牌消消乐</div><div class="card-category">棋牌智力</div></div>
+            </div>
+            <div class="card-desc">翻开卡片寻找配对水果，锻炼瞬间记忆力与专注度。</div>
+            <a href="javascript:void(0)" onclick="openGame('memory.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 19. 跳一跳探险 -->
+        <div class="card" data-cat="puzzle">
+            <div class="card-top">
+                <div class="card-icon">🤾</div>
+                <div><div class="card-title">跳一跳大师</div><div class="card-category">敏捷益智</div></div>
+            </div>
+            <div class="card-desc">长按蓄力、松手弹射！精准掌握力量将小方块稳稳落在下个基座上。</div>
+            <a href="javascript:void(0)" onclick="openGame('jumper.html')" class="play-btn">立即启动</a>
+        </div>
+
+        <!-- 20. 百步穿杨射箭 -->
+        <div class="card" data-cat="action">
+            <div class="card-top">
+                <div class="card-icon">🎯</div>
+                <div><div class="card-title">百步穿杨射箭</div><div class="card-category">动作射击</div></div>
+            </div>
+            <div class="card-desc">瞄准上下浮动的环形靶心，抓准预判射出穿云羽箭夺取十环！</div>
+            <a href="javascript:void(0)" onclick="openGame('archery.html')" class="play-btn">立即启动</a>
+        </div>
+    </div>
+
+    <!-- 弹窗试玩遮罩 -->
+    <div class="modal" id="game-modal">
+        <div class="modal-header">
+            <span id="modal-title" style="font-weight: bold; color: #00d2ff;">正在运行...</span>
+            <button class="close-btn" onclick="closeGame()">✕ 关闭游戏</button>
+        </div>
+        <iframe id="game-frame" src=""></iframe>
+    </div>
+
+    <script>
+        function filterGames(cat) {
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(card => {
+                if (cat === 'all' || card.getAttribute('data-cat') === cat) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function openGame(url) {
+            document.getElementById('game-frame').src = url;
+            document.getElementById('modal-title').innerText = "EdgeOne 街机厅 · 正在对局";
+            document.getElementById('game-modal').classList.add('show');
+        }
+
+        function closeGame() {
+            document.getElementById('game-modal').classList.remove('show');
+            document.getElementById('game-frame').src = '';
+        }
+    </script>
+</body>
+</html>

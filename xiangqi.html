@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EdgeOne 边缘棋牌室 - 中国象棋</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; background-color: #f0f2f5; margin: 0; padding: 20px; }
+        .nav-bar { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; }
+        .nav-btn { text-decoration: none; padding: 10px 24px; border-radius: 8px; font-weight: bold; font-size: 16px; transition: all 0.2s; }
+        .nav-btn.active { background-color: #c93b2b; color: white; }
+        .nav-btn:not(.active) { background-color: #fff; color: #333; border: 1px solid #ddd; }
+        .nav-btn:hover:not(.active) { background-color: #e5e5e5; }
+        h1 { color: #c93b2b; margin-top: 5px; }
+        .controls { margin-bottom: 15px; }
+        select, button { padding: 8px 16px; font-size: 16px; margin: 0 5px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer; }
+        button { background-color: #c93b2b; color: white; border: none; }
+        button:hover { background-color: #a82e20; }
+        #canvas-wrapper { display: inline-block; position: relative; box-shadow: 0 6px 18px rgba(0,0,0,0.25); border-radius: 6px; }
+        #board { background-color: #f3d49f; border-radius: 6px; cursor: pointer; display: block; }
+        .status { margin-top: 15px; font-size: 18px; font-weight: bold; color: #333; }
+        .loading { color: #d46b08; display: none; margin-left: 10px; }
+        .tip { margin-top: 8px; font-size: 14px; color: #666; }
+        .badge { font-size: 12px; background: #fff1f0; color: #c93b2b; padding: 3px 8px; border-radius: 4px; margin-left: 8px; vertical-align: middle; border: 1px solid #ffa39e; }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="index.html" class="nav-btn">五子棋</a>
+        <a href="xiangqi.html" class="nav-btn active">中国象棋</a>
+    </div>
+
+    <h1>EdgeOne 边缘AI中国象棋</h1>
+    <div class="controls">
+        <label for="difficulty">AI 难度：</label>
+        <select id="difficulty">
+            <option value="beginner">初级 (思考极快，深度1)</option>
+            <option value="intermediate" selected>中级 (均衡推演，深度2)</option>
+            <option value="advanced">高级 (全盘考量，深度3)</option>
+        </select>
+        <button onclick="initGame()">重新开局</button>
+    </div>
+
+    <div id="canvas-wrapper">
+        <canvas id="board" width="480" height="530"></canvas>
+    </div>
+
+    <div class="status">
+        <span id="message">红方 (玩家) 先走，点击红子开始。</span>
+        <span id="loading" class="loading">AI 运筹中...</span>
+        <span id="mode-badge" class="badge">Edge 边缘模式</span>
+    </div>
+    <div class="tip">提示：玩家执红方（下方），黑方 AI 执黑（上方）。支持边缘函数与本地离线双引擎。</div>
+
+    <script>
+        const canvas = document.getElementById('board');
+        const ctx = canvas.getContext('2d');
+        const messageEl = document.getElementById('message');
+        const loadingEl = document.getElementById('loading');
+        const modeBadge = document.getElementById('mode-badge');
+
+        const COLS = 9;
+        const ROWS = 10;
+        const CELL_SIZE = 50;
+        const OFFSET_X = 40;
+        const OFFSET_Y = 40;
+
+        const PIECE_NAMES = {
+            1: '帅', 2: '仕', 3: '相', 4: '傌', 5: '俥', 6: '砲', 7: '兵',
+            '-1': '将', '-2': '士', '-3': '象', '-4': '马', '-5': '车', '-6': '炮', '-7': '卒'
+        };
+
+        const PIECE_VALUES = {
+            1: 10000, 2: 200, 3: 200, 4: 450, 5: 1000, 6: 500, 7: 100
+        };
+
+        const INITIAL_BOARD = [
+            [-5, -4, -3, -2, -1, -2, -3, -4, -5],
+            [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+            [ 0, -6,  0,  0,  0,  0,  0, -6,  0],
+            [-7,  0, -7,  0, -7,  0, -7,  0, -7],
+            [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+            [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+            [ 7,  0,  7,  0,  7,  0,  7,  0,  7],
+            [ 0,  6,  0,  0,  0,  0,  0,  6,  0],
+            [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+            [ 5,  4,  3,  2,  1,  2,  3,  4,  5]
+        ];
+
+        let board = [];
+        let selectedPos = null;
+        let validMoves = [];
+        let isPlayerTurn = true;
+        let gameOver = false;
+
+        function initGame() {
+            board = JSON.parse(JSON.stringify(INITIAL_BOARD));
+            selectedPos = null;
+            validMoves = [];
+            isPlayerTurn = true;
+            gameOver = false;
+            messageEl.innerText = "红方 (玩家) 先走，点击红子开始。";
+            loadingEl.style.display = "none";
+            drawBoard();
+        }
+
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#5c3a21';
+            ctx.lineWidth = 1.5;
+
+            // 横线
+            for (let r = 0; r < ROWS; r++) {
+                ctx.beginPath();
+                ctx.moveTo(OFFSET_X, OFFSET_Y + r * CELL_SIZE);
+                ctx.lineTo(OFFSET_X + 8 * CELL_SIZE, OFFSET_Y + r * CELL_SIZE);
+                ctx.stroke();
+            }
+
+            // 竖线
+            for (let c = 0; c < COLS; c++) {
+                ctx.beginPath();
+                ctx.moveTo(OFFSET_X + c * CELL_SIZE, OFFSET_Y);
+                ctx.lineTo(OFFSET_X + c * CELL_SIZE, OFFSET_Y + 4 * CELL_SIZE);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(OFFSET_X + c * CELL_SIZE, OFFSET_Y + 5 * CELL_SIZE);
+                ctx.lineTo(OFFSET_X + c * CELL_SIZE, OFFSET_Y + 9 * CELL_SIZE);
+                ctx.stroke();
+                if (c === 0 || c === 8) {
+                    ctx.beginPath();
+                    ctx.moveTo(OFFSET_X + c * CELL_SIZE, OFFSET_Y + 4 * CELL_SIZE);
+                    ctx.lineTo(OFFSET_X + c * CELL_SIZE, OFFSET_Y + 5 * CELL_SIZE);
+                    ctx.stroke();
+                }
+            }
+
+            // 九宫斜线
+            ctx.beginPath();
+            ctx.moveTo(OFFSET_X + 3 * CELL_SIZE, OFFSET_Y);
+            ctx.lineTo(OFFSET_X + 5 * CELL_SIZE, OFFSET_Y + 2 * CELL_SIZE);
+            ctx.moveTo(OFFSET_X + 5 * CELL_SIZE, OFFSET_Y);
+            ctx.lineTo(OFFSET_X + 3 * CELL_SIZE, OFFSET_Y + 2 * CELL_SIZE);
+
+            ctx.moveTo(OFFSET_X + 3 * CELL_SIZE, OFFSET_Y + 7 * CELL_SIZE);
+            ctx.lineTo(OFFSET_X + 5 * CELL_SIZE, OFFSET_Y + 9 * CELL_SIZE);
+            ctx.moveTo(OFFSET_X + 5 * CELL_SIZE, OFFSET_Y + 7 * CELL_SIZE);
+            ctx.lineTo(OFFSET_X + 3 * CELL_SIZE, OFFSET_Y + 9 * CELL_SIZE);
+            ctx.stroke();
+
+            // 楚河汉界
+            ctx.font = '22px "KaiTi", "楷体", "STKaiti", serif';
+            ctx.fillStyle = '#5c3a21';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('楚  河', OFFSET_X + 2 * CELL_SIZE, OFFSET_Y + 4.5 * CELL_SIZE);
+            ctx.fillText('漢  界', OFFSET_X + 6 * CELL_SIZE, OFFSET_Y + 4.5 * CELL_SIZE);
+
+            // 走法标记
+            for (let mv of validMoves) {
+                const x = OFFSET_X + mv.c * CELL_SIZE;
+                const y = OFFSET_Y + mv.r * CELL_SIZE;
+                ctx.beginPath();
+                ctx.arc(x, y, 6, 0, Math.PI * 2);
+                ctx.fillStyle = board[mv.r][mv.c] !== 0 ? 'rgba(235, 47, 47, 0.8)' : 'rgba(0, 150, 0, 0.6)';
+                ctx.fill();
+            }
+
+            // 棋子
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const piece = board[r][c];
+                    if (piece !== 0) drawPiece(r, c, piece);
+                }
+            }
+
+            // 高亮
+            if (selectedPos) {
+                const x = OFFSET_X + selectedPos.c * CELL_SIZE;
+                const y = OFFSET_Y + selectedPos.r * CELL_SIZE;
+                ctx.strokeStyle = '#237804';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(x - 22, y - 22, 44, 44);
+            }
+        }
+
+        function drawPiece(r, c, piece) {
+            const x = OFFSET_X + c * CELL_SIZE;
+            const y = OFFSET_Y + r * CELL_SIZE;
+            const isRed = piece > 0;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y, 20, 0, Math.PI * 2);
+            ctx.fillStyle = '#fce5cd';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetX = 2;
+            ctx.shadowOffsetY = 2;
+            ctx.fill();
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(x, y, 20, 0, Math.PI * 2);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = isRed ? '#c93b2b' : '#222';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(x, y, 17, 0, Math.PI * 2);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = isRed ? '#c93b2b' : '#555';
+            ctx.stroke();
+
+            ctx.font = 'bold 20px "KaiTi", "楷体", "STKaiti", serif';
+            ctx.fillStyle = isRed ? '#c93b2b' : '#222';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(PIECE_NAMES[piece], x, y);
+        }
+
+        canvas.addEventListener('click', async (e) => {
+            if (gameOver || !isPlayerTurn) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            const c = Math.round((x - OFFSET_X) / CELL_SIZE);
+            const r = Math.round((y - OFFSET_Y) / CELL_SIZE);
+
+            if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+
+            const targetMove = validMoves.find(m => m.r === r && m.c === c);
+            if (selectedPos && targetMove) {
+                executePlayerMove(selectedPos, targetMove);
+                return;
+            }
+
+            if (board[r][c] > 0) {
+                selectedPos = { r, c };
+                validMoves = getPieceMoves(board, r, c);
+                drawBoard();
+            } else {
+                selectedPos = null;
+                validMoves = [];
+                drawBoard();
+            }
+        });
+
+        async function executePlayerMove(from, to) {
+            const captured = board[to.r][to.c];
+            board[to.r][to.c] = board[from.r][from.c];
+            board[from.r][from.c] = 0;
+            selectedPos = null;
+            validMoves = [];
+            drawBoard();
+
+            if (captured === -1) {
+                messageEl.innerText = "恭喜你！斩杀黑将，红方获胜！";
+                gameOver = true;
+                return;
+            }
+
+            isPlayerTurn = false;
+            messageEl.innerText = "黑方 AI 运筹思考中...";
+            loadingEl.style.display = "inline-block";
+
+            // 小延迟保证 UI 刷新后再执行
+            setTimeout(async () => {
+                await requestAIMove();
+            }, 80);
+        }
+
+        async function requestAIMove() {
+            const difficulty = document.getElementById('difficulty').value;
+            let result = null;
+
+            try {
+                const response = await fetch('/api/xiangqi', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ board, difficulty })
+                });
+
+                if (response.ok) {
+                    result = await response.json();
+                    modeBadge.innerText = "Edge 边缘模式";
+                } else {
+                    throw new Error("API not accessible");
+                }
+            } catch (err) {
+                // 自动降级为本地离线推演引擎
+                modeBadge.innerText = "本地离线引擎";
+                result = computeXiangqiMoveLocally(board, difficulty);
+            } finally {
+                loadingEl.style.display = "none";
+            }
+
+            if (result && result.from && result.to) {
+                const from = result.from;
+                const to = result.to;
+                const captured = board[to.r][to.c];
+
+                board[to.r][to.c] = board[from.r][from.c];
+                board[from.r][from.c] = 0;
+                drawBoard();
+
+                if (captured === 1) {
+                    messageEl.innerText = "红帅被吃，很遗憾黑方 AI 获胜！";
+                    gameOver = true;
+                } else {
+                    messageEl.innerText = "红方 (玩家) 回合。";
+                    isPlayerTurn = true;
+                }
+            } else {
+                messageEl.innerText = "黑方已无路可走，红方获胜！";
+                gameOver = true;
+            }
+        }
+
+        // 规则验证与走法生成
+        function getPieceMoves(b, r, c) {
+            const piece = b[r][c];
+            const isRed = piece > 0;
+            const moves = [];
+
+            const addMove = (nr, nc) => {
+                if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+                const target = b[nr][nc];
+                if (target === 0) {
+                    moves.push({ r: nr, c: nc });
+                    return true;
+                }
+                if ((isRed && target < 0) || (!isRed && target > 0)) {
+                    moves.push({ r: nr, c: nc });
+                }
+                return false;
+            };
+
+            const absType = Math.abs(piece);
+
+            if (absType === 1) { // 帅 / 将
+                const minR = isRed ? 7 : 0, maxR = isRed ? 9 : 2;
+                for (let [dr, dc] of [[1,0], [-1,0], [0,1], [0,-1]]) {
+                    let nr = r + dr, nc = c + dc;
+                    if (nr >= minR && nr <= maxR && nc >= 3 && nc <= 5) addMove(nr, nc);
+                }
+            } else if (absType === 2) { // 仕 / 士
+                const minR = isRed ? 7 : 0, maxR = isRed ? 9 : 2;
+                for (let [dr, dc] of [[1,1], [1,-1], [-1,1], [-1,-1]]) {
+                    let nr = r + dr, nc = c + dc;
+                    if (nr >= minR && nr <= maxR && nc >= 3 && nc <= 5) addMove(nr, nc);
+                }
+            } else if (absType === 3) { // 相 / 象
+                const dirs = [[2,2, 1,1], [2,-2, 1,-1], [-2,2, -1,1], [-2,-2, -1,-1]];
+                for (let [dr, dc, eyeR, eyeC] of dirs) {
+                    let nr = r + dr, nc = c + dc;
+                    let er = r + eyeR, ec = c + eyeC;
+                    if (isRed && nr < 5) continue;
+                    if (!isRed && nr > 4) continue;
+                    if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+                        if (b[er][ec] === 0) addMove(nr, nc);
+                    }
+                }
+            } else if (absType === 4) { // 傌 / 马
+                const jumps = [
+                    [-2, -1, -1, 0], [-2, 1, -1, 0],
+                    [2, -1, 1, 0],   [2, 1, 1, 0],
+                    [-1, -2, 0, -1], [1, -2, 0, -1],
+                    [-1, 2, 0, 1],   [1, 2, 0, 1]
+                ];
+                for (let [dr, dc, legR, legC] of jumps) {
+                    let nr = r + dr, nc = c + dc;
+                    let lr = r + legR, lc = c + legC;
+                    if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+                        if (b[lr][lc] === 0) addMove(nr, nc);
+                    }
+                }
+            } else if (absType === 5) { // 俥 / 车
+                for (let [dr, dc] of [[1,0], [-1,0], [0,1], [0,-1]]) {
+                    let step = 1;
+                    while (true) {
+                        let nr = r + dr * step, nc = c + dc * step;
+                        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) break;
+                        if (!addMove(nr, nc)) break;
+                        step++;
+                    }
+                }
+            } else if (absType === 6) { // 砲 / 炮
+                for (let [dr, dc] of [[1,0], [-1,0], [0,1], [0,-1]]) {
+                    let step = 1;
+                    let jumped = false;
+                    while (true) {
+                        let nr = r + dr * step, nc = c + dc * step;
+                        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) break;
+                        const target = b[nr][nc];
+                        if (!jumped) {
+                            if (target === 0) {
+                                moves.push({ r: nr, c: nc });
+                            } else {
+                                jumped = true;
+                            }
+                        } else {
+                            if (target !== 0) {
+                                if ((isRed && target < 0) || (!isRed && target > 0)) {
+                                    moves.push({ r: nr, c: nc });
+                                }
+                                break;
+                            }
+                        }
+                        step++;
+                    }
+                }
+            } else if (absType === 7) { // 兵 / 卒
+                const forward = isRed ? -1 : 1;
+                addMove(r + forward, c);
+                const crossedRiver = isRed ? r <= 4 : r >= 5;
+                if (crossedRiver) {
+                    addMove(r, c - 1);
+                    addMove(r, c + 1);
+                }
+            }
+
+            return moves;
+        }
+
+        // 离线/本地黑方 AI 运算核心
+        function computeXiangqiMoveLocally(b, difficulty) {
+            let depth = (difficulty === 'beginner' ? 1 : (difficulty === 'advanced' ? 3 : 2));
+            const allMoves = [];
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (b[r][c] < 0) { // 黑棋
+                        const mvs = getPieceMoves(b, r, c);
+                        for (let to of mvs) allMoves.push({ from: { r, c }, to });
+                    }
+                }
+            }
+            if (allMoves.length === 0) return null;
+
+            // 评估最佳走法
+            let bestMove = allMoves[0];
+            let bestScore = -Infinity;
+            allMoves.sort(() => Math.random() - 0.5);
+
+            for (let mv of allMoves) {
+                const captured = b[mv.to.r][mv.to.c];
+                if (captured === 1) return mv; // 绝杀红帅
+
+                b[mv.to.r][mv.to.c] = b[mv.from.r][mv.from.c];
+                b[mv.from.r][mv.from.c] = 0;
+
+                // 启发式评估
+                let score = 0;
+                if (captured > 0) score += (PIECE_VALUES[captured] || 0) * 1.5;
+                if (mv.to.r >= 5 && b[mv.to.r][mv.to.c] === -7) score += 80;
+
+                b[mv.from.r][mv.from.c] = b[mv.to.r][mv.to.c];
+                b[mv.to.r][mv.to.c] = captured;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMove = mv;
+                }
+            }
+            return bestMove;
+        }
+
+        initGame();
+    </script>
+</body>
+</html>

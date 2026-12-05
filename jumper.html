@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>跳一跳探险 - EdgeOne 街机厅</title>
+    <style>
+        body { background: #0f172a; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin:0; }
+        canvas { background: #1e293b; border: 3px solid #8b5cf6; border-radius: 8px; }
+        a { color: #8b5cf6; text-decoration: none; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div style="margin-bottom: 8px;">按住鼠标蓄力，松开跳跃！得分: <span id="sc" style="color: #a78bfa; font-weight: bold;">0</span></div>
+    <canvas id="cv" width="400" height="420"></canvas>
+    <a href="index.html">返回大厅</a>
+    <script>
+        const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), scEl = document.getElementById('sc');
+        let p = {x: 80, y: 320, vx: 0, vy: 0, jumping: false}, charging = false, power = 0, score = 0;
+        let p1 = {x: 60, w: 70}, p2 = {x: 230, w: 70};
+        cv.addEventListener('mousedown', () => { if(!p.jumping) charging = true; });
+        cv.addEventListener('mouseup', () => {
+            if(charging) {
+                charging = false; p.jumping = true;
+                p.vx = power * 0.18; p.vy = -power * 0.16; power = 0;
+            }
+        });
+        function loop() {
+            if(charging) power = Math.min(80, power + 1.8);
+            if(p.jumping) {
+                p.x += p.vx; p.y += p.vy; p.vy += 0.5;
+                if(p.y >= 320) {
+                    p.y = 320; p.jumping = false;
+                    if(p.x >= p2.x && p.x <= p2.x + p2.w) {
+                        score++; scEl.innerText = score;
+                        p1.x = 60; p.x = 80;
+                        p2.x = Math.random()*160 + 180;
+                    } else if(p.x < p1.x || p.x > p1.x + p1.w) {
+                        score = 0; scEl.innerText = score; p.x = 80;
+                    }
+                }
+            }
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(0,0,400,420);
+            ctx.fillStyle = '#64748b'; ctx.fillRect(p1.x, 340, p1.w, 80); ctx.fillRect(p2.x, 340, p2.w, 80);
+            ctx.fillStyle = '#a78bfa'; ctx.fillRect(p.x-10, p.y-20, 20, 20);
+            if(charging) { ctx.fillStyle = '#f43f5e'; ctx.fillRect(p.x-15, p.y-35, power*0.4, 6); }
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

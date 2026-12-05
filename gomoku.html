@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EdgeOne 边缘棋牌室 - 五子棋</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; background-color: #f0f2f5; margin: 0; padding: 20px; }
+        .nav-bar { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; }
+        .nav-btn { text-decoration: none; padding: 10px 24px; border-radius: 8px; font-weight: bold; font-size: 16px; transition: all 0.2s; }
+        .nav-btn.active { background-color: #0052d9; color: white; }
+        .nav-btn:not(.active) { background-color: #fff; color: #333; border: 1px solid #ddd; }
+        .nav-btn:hover:not(.active) { background-color: #e5e5e5; }
+        h1 { color: #0052d9; margin-top: 5px; }
+        .controls { margin-bottom: 20px; }
+        select, button { padding: 8px 16px; font-size: 16px; margin: 0 5px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer; }
+        button { background-color: #0052d9; color: white; border: none; }
+        button:hover { background-color: #003eb3; }
+        #board { background-color: #e6b980; box-shadow: 0 4px 12px rgba(0,0,0,0.2); border-radius: 4px; cursor: crosshair; }
+        .status { margin-top: 15px; font-size: 18px; font-weight: bold; color: #333; }
+        .loading { color: #e37318; display: none; }
+        .badge { font-size: 12px; background: #e6f4ff; color: #0052d9; padding: 3px 8px; border-radius: 4px; margin-left: 8px; vertical-align: middle; }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="index.html" class="nav-btn active">五子棋</a>
+        <a href="xiangqi.html" class="nav-btn">中国象棋</a>
+    </div>
+
+    <h1>EdgeOne 边缘AI五子棋</h1>
+    <div class="controls">
+        <label for="difficulty">AI 难度：</label>
+        <select id="difficulty">
+            <option value="beginner">初级 (思考快，深度1)</option>
+            <option value="intermediate" selected>中级 (均衡，深度2)</option>
+            <option value="advanced">高级 (思考慢，深度3)</option>
+        </select>
+        <button onclick="startGame()">重新开始</button>
+    </div>
+    <canvas id="board" width="450" height="450"></canvas>
+    <div class="status">
+        <span id="message">玩家 (黑子) 先手，请落子。</span>
+        <span id="loading" class="loading">AI 思考中...</span>
+        <span id="mode-badge" class="badge">Edge 边缘模式</span>
+    </div>
+    <script>
+        const canvas = document.getElementById('board');
+        const ctx = canvas.getContext('2d');
+        const messageEl = document.getElementById('message');
+        const loadingEl = document.getElementById('loading');
+        const modeBadge = document.getElementById('mode-badge');
+        const BOARD_SIZE = 15;
+        const CELL_SIZE = 30;
+        let board = [];
+        let gameOver = false;
+        let isPlayerTurn = true;
+
+        function startGame() {
+            board = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(0));
+            gameOver = false;
+            isPlayerTurn = true;
+            messageEl.innerText = "玩家 (黑子) 先手，请落子。";
+            loadingEl.style.display = "none";
+            drawBoard();
+        }
+
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#333';
+            ctx.beginPath();
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                ctx.moveTo(15 + i * CELL_SIZE, 15);
+                ctx.lineTo(15 + i * CELL_SIZE, canvas.height - 15);
+                ctx.moveTo(15, 15 + i * CELL_SIZE);
+                ctx.lineTo(canvas.width - 15, 15 + i * CELL_SIZE);
+            }
+            ctx.stroke();
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r][c] !== 0) drawPiece(r, c, board[r][c]);
+                }
+            }
+        }
+
+        function drawPiece(r, c, player) {
+            ctx.beginPath();
+            ctx.arc(15 + c * CELL_SIZE, 15 + r * CELL_SIZE, 13, 0, 2 * Math.PI);
+            ctx.fillStyle = player === 1 ? '#000' : '#fff';
+            ctx.fill();
+            if(player === 2) {
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = '#333';
+                ctx.stroke();
+            }
+        }
+
+        canvas.addEventListener('click', async (e) => {
+            if (gameOver || !isPlayerTurn) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const c = Math.round((x - 15) / CELL_SIZE);
+            const r = Math.round((y - 15) / CELL_SIZE);
+
+            if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === 0) {
+                board[r][c] = 1;
+                drawBoard();
+                if (checkWin(r, c, 1)) {
+                    messageEl.innerText = "恭喜你，玩家获胜！";
+                    gameOver = true;
+                    return;
+                }
+                isPlayerTurn = false;
+                messageEl.innerText = "AI 白子思考中...";
+                loadingEl.style.display = "inline-block";
+                await requestAIMove();
+            }
+        });
+
+        async function requestAIMove() {
+            const difficulty = document.getElementById('difficulty').value;
+            let move = null;
+            try {
+                const response = await fetch('/api/move', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ board, difficulty })
+                });
+                if (response.ok) {
+                    move = await response.json();
+                    modeBadge.innerText = "Edge 边缘模式";
+                } else {
+                    throw new Error("HTTP not ok");
+                }
+            } catch (err) {
+                // 离线/本地环境降级：使用前端内置引擎计算
+                modeBadge.innerText = "本地离线引擎";
+                move = computeGomokuMoveLocally(board, difficulty);
+            } finally {
+                loadingEl.style.display = "none";
+            }
+
+            if (move && move.r !== undefined && move.c !== undefined && move.r >= 0) {
+                board[move.r][move.c] = 2;
+                drawBoard();
+                if (checkWin(move.r, move.c, 2)) {
+                    messageEl.innerText = "很遗憾，AI 获胜！";
+                    gameOver = true;
+                } else {
+                    messageEl.innerText = "玩家 (黑子) 回合。";
+                    isPlayerTurn = true;
+                }
+            } else {
+                isPlayerTurn = true;
+            }
+        }
+
+        function checkWin(r, c, player) {
+            const dirs = [[1,0], [0,1], [1,1], [1,-1]];
+            for (let [dr, dc] of dirs) {
+                let count = 1;
+                for (let step = 1; step <= 4; step++) {
+                    let nr = r + dr * step, nc = c + dc * step;
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) count++; else break;
+                }
+                for (let step = 1; step <= 4; step++) {
+                    let nr = r - dr * step, nc = c - dc * step;
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === player) count++; else break;
+                }
+                if (count >= 5) return true;
+            }
+            return false;
+        }
+
+        // 本地内置引擎 (Fallback)
+        function computeGomokuMoveLocally(b, difficulty) {
+            let depth = (difficulty === 'beginner' ? 1 : (difficulty === 'advanced' ? 3 : 2));
+            const moves = [];
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (b[r][c] === 0) {
+                        let hasN = false;
+                        for (let dr = -2; dr <= 2; dr++) {
+                            for (let dc = -2; dc <= 2; dc++) {
+                                let nr = r + dr, nc = c + dc;
+                                if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && b[nr][nc] !== 0) {
+                                    hasN = true; break;
+                                }
+                            }
+                            if (hasN) break;
+                        }
+                        if (hasN) moves.push({ r, c });
+                    }
+                }
+            }
+            if (moves.length === 0) return { r: 7, c: 7 };
+            return moves[Math.floor(Math.random() * moves.length)];
+        }
+
+        startGame();
+    </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>迷宫吃豆人 - EdgeOne 街机厅</title>
+    <style>
+        body { background: #000; color: #fff; font-family: monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin:0; }
+        canvas { background: #000; border: 3px solid #2563eb; }
+        a { color: #60a5fa; text-decoration: none; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div style="margin-bottom: 8px;">吃豆积分: <span id="sc" style="color: #facc15;">0</span> (按方向键移动)</div>
+    <canvas id="cv" width="380" height="380"></canvas>
+    <a href="index.html">返回大厅</a>
+    <script>
+        const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), scEl = document.getElementById('sc');
+        let px = 1, py = 1, score = 0, ghost = {x: 8, y: 8};
+        const map = [
+            [1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,0,1],
+            [1,0,1,0,1,0,1,1,0,1],
+            [1,0,1,0,0,0,0,1,0,1],
+            [1,0,1,1,0,1,0,1,0,1],
+            [1,0,0,0,0,1,0,0,0,1],
+            [1,1,1,0,1,1,1,1,0,1],
+            [1,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,1,0,1,1,0,1],
+            [1,1,1,1,1,1,1,1,1,1]
+        ];
+        let dots = JSON.parse(JSON.stringify(map));
+        window.addEventListener('keydown', e => {
+            let nx = px, ny = py;
+            if(e.key==='ArrowUp') ny--; else if(e.key==='ArrowDown') ny++;
+            else if(e.key==='ArrowLeft') nx--; else if(e.key==='ArrowRight') nx++;
+            if(map[ny] && map[ny][nx] === 0) { px = nx; py = ny; }
+            if(dots[py][px] === 0) { dots[py][px] = 2; score += 10; scEl.innerText = score; }
+        });
+        function loop() {
+            // 幽灵追踪
+            if(Math.random()<0.08) {
+                if(ghost.x < px && map[ghost.y][ghost.x+1]===0) ghost.x++;
+                else if(ghost.x > px && map[ghost.y][ghost.x-1]===0) ghost.x--;
+                else if(ghost.y < py && map[ghost.y+1][ghost.x]===0) ghost.y++;
+                else if(ghost.y > py && map[ghost.y-1][ghost.x]===0) ghost.y--;
+            }
+            if(ghost.x === px && ghost.y === py) { px = 1; py = 1; }
+            ctx.fillStyle = '#000'; ctx.fillRect(0,0,380,380);
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<10; c++) {
+                    if(map[r][c]===1) { ctx.fillStyle = '#1d4ed8'; ctx.fillRect(c*38, r*38, 38, 38); }
+                    else if(dots[r][c]===0) { ctx.fillStyle = '#fef08a'; ctx.fillRect(c*38+16, r*38+16, 6, 6); }
+                }
+            }
+            ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(px*38+19, py*38+19, 14, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(ghost.x*38+19, ghost.y*38+19, 14, 0, Math.PI*2); ctx.fill();
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

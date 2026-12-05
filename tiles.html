@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>极速黑白块 - EdgeOne 街机厅</title>
+    <style>
+        body { background: #111; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin:0; }
+        canvas { background: #fff; border: 3px solid #333; }
+        a { color: #38bdf8; text-decoration: none; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div style="margin-bottom: 8px;">点击黑色琴键！得分: <span id="sc" style="color: #22c55e; font-weight: bold;">0</span></div>
+    <canvas id="cv" width="320" height="480"></canvas>
+    <a href="index.html">返回大厅</a>
+    <script>
+        const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), scEl = document.getElementById('sc');
+        let rows = [{col: 1, y: 0}, {col: 2, y: 120}, {col: 0, y: 240}, {col: 3, y: 360}], score = 0, speed = 4;
+        cv.addEventListener('mousedown', e => {
+            let rect = cv.getBoundingClientRect();
+            let c = Math.floor((e.clientX - rect.left) / 80);
+            let hit = false;
+            for(let i=rows.length-1; i>=0; i--) {
+                if(rows[i].col === c && rows[i].y >= 300) {
+                    rows.splice(i, 1);
+                    score++; scEl.innerText = score;
+                    hit = true; break;
+                }
+            }
+            if(!hit && e.clientY - rect.top > 300) score = 0;
+        });
+        function loop() {
+            rows.forEach(r => r.y += speed);
+            if(rows.length < 5) rows.unshift({col: Math.floor(Math.random()*4), y: -120});
+            if(rows[rows.length-1].y > 480) { rows.pop(); }
+            ctx.fillStyle = '#fff'; ctx.fillRect(0,0,320,480);
+            ctx.strokeStyle = '#ddd';
+            for(let i=1; i<4; i++) { ctx.beginPath(); ctx.moveTo(i*80, 0); ctx.lineTo(i*80, 480); ctx.stroke(); }
+            rows.forEach(r => {
+                ctx.fillStyle = '#111';
+                ctx.fillRect(r.col*80, r.y, 80, 120);
+            });
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

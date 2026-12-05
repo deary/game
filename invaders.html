@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>太空侵略者 - EdgeOne 街机厅</title>
+    <style>
+        body { background: #000; color: #fff; font-family: monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin:0; }
+        canvas { background: #050505; border: 3px solid #22c55e; }
+        a { color: #22c55e; text-decoration: none; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div style="margin-bottom: 8px;">外星防线得分: <span id="sc" style="color: #22c55e;">0</span> [← →] 移动，[空格] 射击</div>
+    <canvas id="cv" width="400" height="440"></canvas>
+    <a href="index.html">返回大厅</a>
+    <script>
+        const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), scEl = document.getElementById('sc');
+        let px = 180, bullets = [], aliens = [], dir = 1, score = 0, keys = {};
+        for(let r=0; r<4; r++) for(let c=0; c<7; c++) aliens.push({x: c*45+40, y: r*32+30, alive: true});
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if(e.code==='Space') bullets.push({x: px+14, y: 400});
+        });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+        function loop() {
+            if(keys['ArrowLeft']) px = Math.max(10, px-4.5);
+            if(keys['ArrowRight']) px = Math.min(360, px+4.5);
+            let shiftDown = false;
+            aliens.forEach(a => {
+                a.x += dir * 1.2;
+                if(a.x>365 || a.x<15) shiftDown = true;
+            });
+            if(shiftDown) { dir = -dir; aliens.forEach(a => a.y += 12); }
+            for(let i=bullets.length-1; i>=0; i--) {
+                let b = bullets[i]; b.y -= 7;
+                if(b.y < 0) { bullets.splice(i,1); continue; }
+                aliens.forEach(a => {
+                    if(a.alive && b.x>a.x && b.x<a.x+30 && b.y>a.y && b.y<a.y+20) {
+                        a.alive = false; bullets.splice(i,1); score += 50; scEl.innerText = score;
+                    }
+                });
+            }
+            ctx.fillStyle = '#050505'; ctx.fillRect(0,0,400,440);
+            ctx.fillStyle = '#22c55e'; ctx.fillRect(px, 410, 30, 16);
+            ctx.fillStyle = '#ef4444'; aliens.forEach(a => { if(a.alive) ctx.fillRect(a.x, a.y, 30, 20); });
+            ctx.fillStyle = '#facc15'; bullets.forEach(b => ctx.fillRect(b.x-2, b.y, 4, 8));
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

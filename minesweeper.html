@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>经典扫雷 - EdgeOne 街机厅</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body { background: #c0c0c0; color: #000; font-family: monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+        .box { border: 4px solid #fff; border-right-color: #808080; border-bottom-color: #808080; padding: 12px; background: #c0c0c0; }
+        .top { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 20px; font-weight: bold; background: #000; color: red; padding: 6px; }
+        .grid { display: grid; grid-template-columns: repeat(10, 32px); grid-gap: 2px; }
+        .btn { width: 32px; height: 32px; background: #c0c0c0; border: 3px solid #fff; border-right-color: #808080; border-bottom-color: #808080; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; cursor: pointer; }
+        .btn.open { border: 1px solid #808080; background: #e0e0e0; }
+        a { text-decoration: none; color: #0052d9; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <div class="top">
+            <div>💣 <span id="mines">12</span></div>
+            <button onclick="init()" style="cursor:pointer; font-size: 16px;">🙂</button>
+            <div id="status">进行中</div>
+        </div>
+        <div class="grid" id="grid"></div>
+    </div>
+    <a href="index.html">返回大厅</a>
+    <script>
+        const grid = document.getElementById('grid'), minesEl = document.getElementById('mines'), stEl = document.getElementById('status');
+        const N = 10, MINES = 12;
+        let board = [], revealed = 0, over = false;
+
+        function init() {
+            over = false; revealed = 0; stEl.innerText = "进行中";
+            board = Array(N).fill(0).map(() => Array(N).fill(0));
+            let placed = 0;
+            while(placed < MINES) {
+                let r = Math.floor(Math.random()*N), c = Math.floor(Math.random()*N);
+                if(board[r][c] !== -1) { board[r][c] = -1; placed++; }
+            }
+            for(let r=0; r<N; r++) {
+                for(let c=0; c<N; c++) {
+                    if(board[r][c] === -1) continue;
+                    let count = 0;
+                    for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++) {
+                        let nr=r+dr, nc=c+dc;
+                        if(nr>=0&&nr<N&&nc>=0&&nc<N&&board[nr][nc]===-1) count++;
+                    }
+                    board[r][c] = count;
+                }
+            }
+            render();
+        }
+
+        function render() {
+            grid.innerHTML = '';
+            for(let r=0; r<N; r++) {
+                for(let c=0; c<N; c++) {
+                    let d = document.createElement('div'); d.className = 'btn';
+                    d.oncontextmenu = e => { e.preventDefault(); if(!over && !d.classList.contains('open')) d.innerText = d.innerText==='🚩'?'':'🚩'; };
+                    d.onclick = () => clickCell(r, c, d);
+                    grid.appendChild(d);
+                }
+            }
+        }
+
+        function clickCell(r, c, el) {
+            if(over || el.classList.contains('open') || el.innerText==='🚩') return;
+            el.classList.add('open');
+            if(board[r][c] === -1) {
+                el.innerText = '💥'; stEl.innerText = '踩雷!'; over = true; return;
+            }
+            revealed++;
+            if(board[r][c] > 0) el.innerText = board[r][c];
+            if(revealed === N*N - MINES) { stEl.innerText = '获胜!'; over = true; }
+        }
+        init();
+    </script>
+</body>
+</html>

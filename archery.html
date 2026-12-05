@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>百步穿杨射箭 - EdgeOne 街机厅</title>
+    <style>
+        body { background: #0f172a; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin:0; }
+        canvas { background: #1e293b; border: 3px solid #f97316; border-radius: 8px; }
+        a { color: #f97316; text-decoration: none; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div style="margin-bottom: 8px;">点击鼠标射箭！得分: <span id="sc" style="color: #fdba74; font-weight: bold;">0</span></div>
+    <canvas id="cv" width="440" height="380"></canvas>
+    <a href="index.html">返回大厅</a>
+    <script>
+        const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), scEl = document.getElementById('sc');
+        let arrows = [], ty = 140, tdir = 2, score = 0;
+        cv.addEventListener('mousedown', () => { arrows.push({x: 50, y: 190, flying: true}); });
+        function loop() {
+            ty += tdir; if(ty < 40 || ty > 280) tdir = -tdir;
+            for(let i=arrows.length-1; i>=0; i--) {
+                let a = arrows[i]; a.x += 14;
+                if(a.x >= 380 && a.x <= 400 && Math.abs(a.y - ty) < 40) {
+                    let diff = Math.abs(a.y - ty);
+                    score += diff < 10 ? 100 : (diff < 25 ? 50 : 20);
+                    scEl.innerText = score; arrows.splice(i, 1);
+                } else if(a.x > 440) arrows.splice(i, 1);
+            }
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(0,0,440,380);
+            // 靶子
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(380, ty-35, 16, 70);
+            ctx.fillStyle = '#fef08a'; ctx.fillRect(382, ty-15, 12, 30);
+            // 弓
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(40, 190, 30, -Math.PI/3, Math.PI/3); ctx.stroke();
+            // 箭矢
+            ctx.fillStyle = '#fdba74'; arrows.forEach(a => ctx.fillRect(a.x, a.y-2, 24, 4));
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

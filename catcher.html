@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>金币接接乐 - EdgeOne 街机厅</title>
+    <style>
+        body { background: #0f172a; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin:0; }
+        canvas { background: #1e293b; border: 3px solid #f59e0b; border-radius: 8px; }
+        a { color: #f59e0b; text-decoration: none; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div style="margin-bottom: 8px;">移动接住金币！金币数: <span id="sc" style="color: #ffd700; font-weight: bold;">0</span></div>
+    <canvas id="cv" width="380" height="460"></canvas>
+    <a href="index.html">返回大厅</a>
+    <script>
+        const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), scEl = document.getElementById('sc');
+        let bx = 160, coins = [], score = 0;
+        window.addEventListener('mousemove', e => {
+            let rect = cv.getBoundingClientRect();
+            bx = Math.max(0, Math.min(310, e.clientX - rect.left - 35));
+        });
+        function loop() {
+            if(Math.random()<0.04) coins.push({x: Math.random()*340+20, y: -20, vy: Math.random()*2+3});
+            for(let i=coins.length-1; i>=0; i--) {
+                let c = coins[i]; c.y += c.vy;
+                if(c.y > 420 && c.x > bx && c.x < bx+70) { coins.splice(i,1); score += 10; scEl.innerText = score; continue; }
+                if(c.y > 480) coins.splice(i,1);
+            }
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(0,0,380,460);
+            ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx, 420, 70, 16);
+            ctx.fillStyle = '#ffd700'; coins.forEach(c => { ctx.beginPath(); ctx.arc(c.x, c.y, 10, 0, Math.PI*2); ctx.fill(); });
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

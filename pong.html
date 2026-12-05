@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>经典乒乓对战 - EdgeOne 街机厅</title>
+    <style>
+        body { background: #000; color: #fff; font-family: monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin:0; }
+        canvas { background: #111; border: 3px solid #fff; }
+        a { color: #38bdf8; text-decoration: none; margin-top: 10px; font-size: 16px; }
+    </style>
+</head>
+<body>
+    <div style="margin-bottom: 8px; font-size: 18px;">玩家 (左) <span id="ps">0</span> : <span id="cs">0</span> 电脑 (右)</div>
+    <canvas id="cv" width="480" height="320"></canvas>
+    <a href="index.html">返回大厅</a>
+    <script>
+        const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+        let py = 120, cy = 120, bx = 240, by = 160, bvx = 4, bvy = 3, ps = 0, cs = 0;
+        window.addEventListener('mousemove', e => {
+            let rect = cv.getBoundingClientRect();
+            py = Math.max(0, Math.min(260, e.clientY - rect.top - 30));
+        });
+        function loop() {
+            bx += bvx; by += bvy;
+            if(by<=0 || by>=310) bvy = -bvy;
+            // 电脑 AI
+            if(cy + 30 < by) cy += 3.5; else cy -= 3.5;
+            // 挡板碰撞
+            if(bx<=20 && by>=py && by<=py+60) bvx = Math.abs(bvx);
+            if(bx>=450 && by>=cy && by<=cy+60) bvx = -Math.abs(bvx);
+            if(bx<0) { cs++; document.getElementById('cs').innerText=cs; bx=240; by=160; bvx=4; }
+            if(bx>480) { ps++; document.getElementById('ps').innerText=ps; bx=240; by=160; bvx=-4; }
+            ctx.fillStyle = '#111'; ctx.fillRect(0,0,480,320);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(10, py, 10, 60); ctx.fillRect(460, cy, 10, 60);
+            ctx.fillRect(bx, by, 8, 8);
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

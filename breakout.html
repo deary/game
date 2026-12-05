@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>经典打砖块 - EdgeOne 街机厅</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body { background: #0f172a; color: #fff; font-family: -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+        .hud { width: 440px; display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: bold; }
+        canvas { background: #1e293b; border: 3px solid #ec4899; border-radius: 8px; box-shadow: 0 0 25px rgba(236,72,153,0.3); }
+        .tip { margin-top: 12px; font-size: 13px; color: #94a3b8; display: flex; gap: 10px; align-items: center; }
+        a, button { background: #ec4899; color: white; border: none; padding: 6px 14px; border-radius: 4px; text-decoration: none; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="hud">
+        <div>得分: <span id="sc" style="color: #ec4899;">0</span> | 生命: <span id="hp" style="color: #ef4444;">❤️❤️❤️</span></div>
+        <a href="index.html">返回大厅</a>
+    </div>
+    <canvas id="cv" width="440" height="480"></canvas>
+    <div class="tip"><button onclick="init()">重开</button><span>移动鼠标或按 [← →] 控制挡板反弹弹球！</span></div>
+    <script>
+        const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+        const scEl = document.getElementById('sc'), hpEl = document.getElementById('hp');
+        let paddle = {x: 180, w: 80, h: 12};
+        let ball = {x: 220, y: 350, vx: 4, vy: -4, r: 6};
+        let bricks = [], score = 0, lives = 3;
+
+        function init() {
+            paddle.x = 180; ball.x = 220; ball.y = 350; ball.vx = 4; ball.vy = -4;
+            score = 0; lives = 3; scEl.innerText = score; hpEl.innerText = '❤️❤️❤️';
+            bricks = [];
+            const colors = ['#f43f5e','#fb923c','#facc15','#4ade80','#38bdf8'];
+            for(let r=0; r<5; r++) {
+                for(let c=0; c<7; c++) {
+                    bricks.push({x: c*60+15, y: r*26+40, w: 50, h: 18, c: colors[r], alive: true});
+                }
+            }
+        }
+
+        window.addEventListener('mousemove', e => {
+            let rect = cv.getBoundingClientRect();
+            paddle.x = Math.max(0, Math.min(440-paddle.w, (e.clientX - rect.left) - paddle.w/2));
+        });
+
+        function loop() {
+            ball.x += ball.vx; ball.y += ball.vy;
+            if(ball.x<ball.r || ball.x>440-ball.r) ball.vx = -ball.vx;
+            if(ball.y<ball.r) ball.vy = -ball.vy;
+            // 撞挡板
+            if(ball.y+ball.r >= 440 && ball.x>=paddle.x && ball.x<=paddle.x+paddle.w) {
+                ball.vy = -Math.abs(ball.vy);
+                ball.vx = (ball.x - (paddle.x + paddle.w/2)) * 0.15;
+            }
+            if(ball.y > 480) {
+                lives--; hpEl.innerText = '❤️'.repeat(lives);
+                if(lives<=0) init(); else { ball.x=220; ball.y=350; ball.vx=4; ball.vy=-4; }
+            }
+            // 击碎砖块
+            bricks.forEach(b => {
+                if(b.alive && ball.x>b.x && ball.x<b.x+b.w && ball.y>b.y && ball.y<b.y+b.h) {
+                    b.alive = false; ball.vy = -ball.vy; score += 20; scEl.innerText = score;
+                }
+            });
+
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(0,0,440,480);
+            ctx.fillStyle = '#ec4899'; ctx.fillRect(paddle.x, 440, paddle.w, paddle.h);
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2); ctx.fill();
+            bricks.forEach(b => { if(b.alive) { ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, b.w, b.h); } });
+            requestAnimationFrame(loop);
+        }
+        init(); loop();
+    </script>
+</body>
+</html>
