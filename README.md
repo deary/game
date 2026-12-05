@@ -11,17 +11,6 @@
   `pacman.html`、`breakout.html`、`pong.html`、`invaders.html`、`flappy.html`、`jumper.html`、
   `archery.html`、`catcher.html`、`memory.html`、`tictactoe.html`、`tiles.html`
 
-## 缺失（服务端逻辑，不在静态文件里）
-
-这三个是原站 EdgeOne Edge Functions，无法下载；实测契约如下：
-
-| 接口 | 方法 | 请求 | 说明 |
-| --- | --- | --- | --- |
-| `/api/move` | POST | `{board, difficulty}` | 五子棋 AI 落子（空 body 返回 `500 Cannot read properties of undefined (reading '0')`） |
-| `/api/xiangqi` | POST | `{board, ...}` | 中国象棋 AI 落子 |
-| `/api/score` | POST | `{stageReached, fighterSkin, ...}` | 雷霆战机战绩提交，返回 `{status:"success", stageReached, fighterSkin, rank, edgeRegion, timestamp}` |
-
-想离线跑通这三个游戏，需要自己实现对弈引擎（原页面自称 Alpha-Beta 剪枝）或反向代理原站接口。
 
 ## 本地预览
 
